@@ -32,7 +32,9 @@
 ├── hello-cef/               # CEF (Chromium Embedded Framework) 最小集成示例
 ├── hello-wine/              # Wine 基础示例
 ├── wine-wayland/            # Wine Wayland 相关示例
-└── windows-graphics-programming/ # Windows 图形编程示例
+├── windows-graphics-programming/ # Windows 图形编程示例
+└── bugs/                    # Bug 复现示例（按 bug 编号组织，附自动化复现/判定脚本）
+    └── 387431/                 # Wine Wayland xdg_surface ack_configure 乱序导致进程被合成器终止
 ```
 
 ## 编译
@@ -132,6 +134,15 @@ DISPLAY= WAYLAND_DISPLAY=wayland-1 WINEFSYNC=1 wine sample.exe
 | hello-vulkan | Vulkan 实例创建和销毁演示 |
 | hello-cef | CEF 最小集成示例，嵌入 Chromium 浏览器 |
 | hello-wine | Wine 基础测试示例 |
+
+### bugs/ - Bug 复现示例
+
+存放用于复现特定 bug 的示例程序，把触发缺陷所需的精确条件（时序、窗口状态、协议序列）确定性地
+造出来，并附带自动化的运行/判定脚本，可用作回归测试。详见 [bugs/README.md](bugs/README.md)。
+
+| Bug | 说明 |
+|------|------|
+| [387431](bugs/387431/) | Wine Wayland 驱动 `xdg_surface ack_configure` 乱序：新建 toplevel 时初始 configure 滞留并被再次 ack，合成器报 `invalid_serial` 终止进程（阿里云盘播放器反复最大化/还原后界面消失）。默认无限循环直到按 ESC，未修复的驱动会在循环中被终止 |
 
 ## 许可证
 
