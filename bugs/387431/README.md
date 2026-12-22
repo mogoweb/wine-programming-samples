@@ -43,7 +43,9 @@ ack 后丢弃被取代的 `processing`。
 | `ackconf.c` | 复现程序：创建窗口并按缺陷时序操作，打印每一步（`ACKCONF:` 前缀）。默认无限循环，按 ESC 退出；`-n N` 指定轮数 |
 | `check_ack_order.py` | 协议层检查：解析 `WAYLAND_DEBUG` 输出，按 xdg-shell 规则检查 ack 是否合法 |
 | `run_ackconf_test.sh` | 一键运行 + 判定（FAIL / PASS / SKIP / ERROR）。不带 `-n` 时无限循环直到按 ESC，终端实时显示 `ACKCONF:` 行和致命错误 |
-| `Makefile` | `make` 生成 `ackconf.exe` |
+| `maxrestore.c` | 复现程序（第二个缺陷）：`SW_MAXIMIZE` 后立刻/在 configure 入队后 `SW_RESTORE`，检查窗口是否被过期的最大化 configure 翻回去（`MAXRESTORE:` 前缀）。默认无限循环，按 ESC 退出；`-n N` 指定轮数 |
+| `run_maxrestore_test.sh` | 第二个缺陷的一键运行 + 判定（FAIL / PASS / SKIP / ERROR / STOPPED） |
+| `Makefile` | `make` 生成 `ackconf.exe`、`maxrestore.exe` |
 
 ### 复现步骤
 
@@ -146,5 +148,46 @@ python3 check_ack_order.py <日志>
 | `RESULT: PASS` | `ACKCONF: SURVIVED iterations=N`，`违规ack=0`，且 `越过的configure > 0`（目标路径被走到但未出错） |
 | `RESULT: SKIP` | 没走 Wayland 驱动 / 没触发到目标路径 / 任务栏隐藏（见前置条件） |
 
-验证记录（deepin-wine 11.0，treeland，构建树 wine，任务栏显示）：未修复驱动 FAIL（第 1 轮迭代
-即命中）；修复后 PASS（`SURVIVED iterations=5`，`越过的configure=1`，`违规ack=0`）。
+验证记录（deepin-wine 11.0，treeland，构建树 wine）：任务栏显示时未修复驱动 FAIL（第 1 轮迭代
+即命中）、修复后 PASS（`SURVIVED iterations=5`，`越过的configure=1`，`违规ack=0`）。任务栏隐藏
+（终端全屏，工作区==屏幕）时走"路径 2"，结果有随机性：交替各跑 10 次，未修复 5/10 被合成器
+终止（`wrong configure serial: 78300/79216/85642/86604/87540`），仅修 ack 乱序的驱动 10/10 存活
+（共 100 轮，`违规ack=0`；此状态判定为 SKIP，但 FAIL 仍可信）。
+
+## 第二个缺陷：在途最大化没有被取消（maxrestore）
+
+`wayland_surface_update_state_toplevel()` 只在 `current.state` 含 MAXIMIZED 时才向合成器发
+`unset_maximized`。但合成器可能已经（或即将）最大化，而 `current` 还没有体现：
+
+| 阶段 | 状态 |
+|------|------|
+| pending_state | 我们发过 `set_maximized`，合成器还没用 configure 确认 |
+| requested | 合成器的最大化 configure 已入队、窗口线程还没处理 |
+| processing | configure 已应用（`WS_MAXIMIZE` 已翻转）但还没 ack |
+
+应用在这些窗口期里还原窗口（清 `WS_MAXIMIZE`）时，驱动什么都不发；随后窗口线程处理该
+configure，把窗口又翻回 `WS_MAXIMIZE`——应用的还原请求丢失，窗口卡在最大化，合成器与窗口
+状态不再一致。这是"反复最大化/还原后界面异常"的另一半，与上面的 ack 乱序相互独立
+（只修 ack 乱序时本缺陷仍在）。
+
+复现阶段（每轮用一个新窗口）：
+
+| 阶段 | 操作 | 期望（修复后） |
+|------|------|----------------|
+| A | `SW_MAXIMIZE` → 泵消息 → `SW_RESTORE` | 最大化/还原都正常（sanity） |
+| B | `SW_MAXIMIZE` 后不泵消息、立刻 `SW_RESTORE`（pending_state 阶段） | 还原成功 |
+| C | `SW_MAXIMIZE` 后只等 configure 入队再 `SW_RESTORE`（requested 阶段） | 还原成功 |
+
+协议层的差别（第 1 轮，`WAYLAND_DEBUG=client`）：未修复时 `set_maximized` 之后**从未发出**
+`unset_maximized`，合成器停在 `configure(1920,1043, maximized)`；修复后 restore 立刻发出
+`unset_maximized`，合成器最终落到 `configure(640,480)`。
+
+```bash
+./run_maxrestore_test.sh            # 无限循环，ESC 停止
+./run_maxrestore_test.sh -n 20      # 固定轮数（自动化）
+```
+
+判定与 `run_ackconf_test.sh` 类似（FAIL / PASS / SKIP / ERROR / STOPPED）。本测试用普通
+640x480 带标题栏窗口，不依赖任务栏状态。验证记录（同上环境）：未修复 FAIL（B、C 卡在
+1920x1043）；仅修 ack 乱序 FAIL（同上，证明两个缺陷独立）；两者都修后 PASS（3 轮全部还原，
+`set/unset_maximized=9/11`，协议无违规）。

@@ -9,4 +9,4 @@
 
 | Bug | 说明 |
 |-----|------|
-| [387431](https://pms.uniontech.com/bug-view-387431.html) | Wine Wayland 驱动 `xdg_surface ack_configure` 乱序：新建 toplevel 时初始 configure 滞留，之后被再次 ack，合成器报 `invalid_serial` 终止进程（阿里云盘播放器反复最大化/还原后界面消失） |
+| [387431](https://pms.uniontech.com/bug-view-387431.html) | Wine Wayland 驱动两处缺陷（阿里云盘播放器反复最大化/还原后界面消失）：① `xdg_surface ack_configure` 乱序——新建 toplevel 时初始 configure 滞留，之后被再次 ack，合成器报 `invalid_serial` 终止进程（`ackconf`）；② 在途最大化没有被取消——合成器的最大化 configure 在途时应用还原窗口，还原请求丢失，窗口被过期的 configure 翻回最大化（`maxrestore`） |

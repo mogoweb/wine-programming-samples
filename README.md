@@ -34,7 +34,7 @@
 ├── wine-wayland/            # Wine Wayland 相关示例
 ├── windows-graphics-programming/ # Windows 图形编程示例
 └── bugs/                    # Bug 复现示例（按 bug 编号组织，附自动化复现/判定脚本）
-    └── 387431/                 # Wine Wayland xdg_surface ack_configure 乱序导致进程被合成器终止
+    └── 387431/                 # Wine Wayland: xdg_surface ack 乱序杀进程 / 在途最大化未取消（阿里云盘界面消失）
 ```
 
 ## 编译
@@ -142,7 +142,7 @@ DISPLAY= WAYLAND_DISPLAY=wayland-1 WINEFSYNC=1 wine sample.exe
 
 | Bug | 说明 |
 |------|------|
-| [387431](bugs/387431/) | Wine Wayland 驱动 `xdg_surface ack_configure` 乱序：新建 toplevel 时初始 configure 滞留并被再次 ack，合成器报 `invalid_serial` 终止进程（阿里云盘播放器反复最大化/还原后界面消失）。默认无限循环直到按 ESC，未修复的驱动会在循环中被终止 |
+| [387431](bugs/387431/) | Wine Wayland 驱动 `xdg_surface ack_configure` 乱序（合成器报 `invalid_serial` 终止进程）与在途最大化未取消（还原请求丢失、窗口卡在最大化）。两个独立的复现程序，默认无限循环直到按 ESC，未修复的驱动会在循环中暴露缺陷 |
 
 ## 许可证
 
