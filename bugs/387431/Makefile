@@ -21,7 +21,7 @@ CFLAGS = -Wall -Wextra -O2
 LDFLAGS = -mwindows -mconsole
 
 # 最终生成的目标文件
-TARGETS = ackconf.exe maxrestore.exe
+TARGETS = ackconf.exe maxrestore.exe minrestore.exe
 
 # 默认目标
 .PHONY: all
@@ -32,6 +32,10 @@ ackconf.exe: ackconf.c
 	@$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS)
 
 maxrestore.exe: maxrestore.c
+	@echo "  $(CC)      $@"
+	@$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS)
+
+minrestore.exe: minrestore.c
 	@echo "  $(CC)      $@"
 	@$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS)
 
@@ -46,7 +50,7 @@ clean:
 .PHONY: help
 help:
 	@echo "可用命令:"
-	@echo "  make          - 编译 ackconf.exe maxrestore.exe"
+	@echo "  make          - 编译 ackconf.exe maxrestore.exe minrestore.exe"
 	@echo "  make clean    - 清理生成的文件"
 	@echo "  make CC=gcc   - (可选) 在 Windows/MSYS2 环境下使用原生 gcc 编译"
 	@echo ""
@@ -59,3 +63,8 @@ help:
 	@echo "  ./run_maxrestore_test.sh         # 无限循环: SW_MAXIMIZE 后立刻 SW_RESTORE, ESC 停止"
 	@echo "  ./run_maxrestore_test.sh -n 20   # 固定轮数 (自动化)"
 	@echo "  wine maxrestore.exe               # 直接运行，仅看 MAXRESTORE 输出"
+	@echo ""
+	@echo "最小化处理 (90ac943): 占位位置/状态优先级/占位内容"
+	@echo "  ./run_minimize_test.sh           # 无限循环: 最小化/还原各阶段, ESC 停止"
+	@echo "  ./run_minimize_test.sh -n 20     # 固定轮数 (自动化)"
+	@echo "  wine minrestore.exe              # 直接运行，仅看 MINRESTORE 输出"

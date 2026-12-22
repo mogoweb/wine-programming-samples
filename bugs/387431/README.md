@@ -45,7 +45,9 @@ ack 后丢弃被取代的 `processing`。
 | `run_ackconf_test.sh` | 一键运行 + 判定（FAIL / PASS / SKIP / ERROR）。不带 `-n` 时无限循环直到按 ESC，终端实时显示 `ACKCONF:` 行和致命错误 |
 | `maxrestore.c` | 复现程序（第二个缺陷）：`SW_MAXIMIZE` 后立刻/在 configure 入队后 `SW_RESTORE`，检查窗口是否被过期的最大化 configure 翻回去（`MAXRESTORE:` 前缀）。默认无限循环，按 ESC 退出；`-n N` 指定轮数 |
 | `run_maxrestore_test.sh` | 第二个缺陷的一键运行 + 判定（FAIL / PASS / SKIP / ERROR / STOPPED） |
-| `Makefile` | `make` 生成 `ackconf.exe`、`maxrestore.exe` |
+| `minrestore.c` | 复现程序（第三个缺陷，提交 90ac943）：最小化占位位置 (-32000,-32000) 被当作真实位置、MINIMIZED 上报优先级、占位内容提交（`MINRESTORE:` 前缀）。默认无限循环，按 ESC 退出 |
+| `run_minimize_test.sh` | 第三个缺陷的一键运行 + 判定（FAIL-1 / FAIL-2' / PASS / SKIP / ERROR / STOPPED） |
+| `Makefile` | `make` 生成 `ackconf.exe`、`maxrestore.exe`、`minrestore.exe` |
 
 ### 复现步骤
 
@@ -153,6 +155,28 @@ python3 check_ack_order.py <日志>
 （终端全屏，工作区==屏幕）时走"路径 2"，结果有随机性：交替各跑 10 次，未修复 5/10 被合成器
 终止（`wrong configure serial: 78300/79216/85642/86604/87540`），仅修 ack 乱序的驱动 10/10 存活
 （共 100 轮，`违规ack=0`；此状态判定为 SKIP，但 FAIL 仍可信）。
+
+## 第三个缺陷：最小化处理错误（minrestore，提交 90ac943）
+
+提交 90ac943 修复的三个缺陷（同属 387431 症状链，详见 `minrestore.c` 头部注释）：
+
+| 缺陷 | 表现 | 判据 |
+|------|------|------|
+| ① 占位位置当真实位置 | 最小化时窗口在 (-32000,-32000)，驱动照发给合成器 → 合成器把刚最小化的窗口拉回屏幕 | 协议流出现 `set_position(-32000, ...)` |
+| ② MINIMIZED 优先级 | 最大化状态下最小化的窗口保留 `WS_MAXIMIZE` 样式，修复前上报成 MAXIMIZED | iconic 态的 pos-change 后窗口被解除最小化（应用层直接可见） |
+| ③ 占位内容提交 | 160x31 的占位 surface 内容被提交 → 还原时先显示拉伸的小窗 | 协议流无提交 + TRACE `minimized, not committing` |
+
+```bash
+./run_minimize_test.sh             # 无限循环，ESC 停止
+./run_minimize_test.sh -n 20       # 固定轮数（自动化）
+```
+
+验证记录（同上环境，构建 90ac943~1 与 HEAD 对照，各 2 轮，日志在内部仓库
+`test/bugs/387431/evidence-minimize/`）：修复前 FAIL——B 阶段 iconic 态一次 pos-change 就把
+窗口拉回（应用层 `B window un-minimized by a mere pos-change`），还原意图丢失（`B restore did
+not return to the maximized state`），协议层 `set_position(-32000)` 3 次；HEAD 全部干净，PASS，
+门控 TRACE 1670 次。注：缺陷 ② 在本环境以 re-maximize 形态触发（win32u 在最小化的第一次
+pos-change 时 WS_MAXIMIZE 尚未恢复，`set_minimized` 能正常发出）。
 
 ## 第二个缺陷：在途最大化没有被取消（maxrestore）
 
